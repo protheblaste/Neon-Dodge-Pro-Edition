@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Neon Dodge: Pro Edition 🚀</title>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; display: flex; justify-content: center; align-items: center; height: 100vh; font-family: 'Arial Black', sans-serif; }
+        canvas { background: #050505; border: 3px solid #0ff; box-shadow: 0 0 30px #0ff; cursor: crosshair; }
+        #ui { position: absolute; top: 20px; color: #0ff; text-align: center; pointer-events: none; width: 600px; }
+        .stats { display: flex; justify-content: space-between; padding: 0 20px; }
+        h2 { margin: 0; font-size: 24px; text-shadow: 0 0 10px #0ff; }
+        
+        /* The Refresh Button Styling 🔘 */
+        #restartBtn {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 15px 30px;
+            font-size: 20px;
+            font-family: 'Arial Black', sans-serif;
+            background: #0ff;
+            color: #000;
+            border: none;
+            cursor: pointer;
+            display: none; /* Hidden until death */
+            box-shadow: 0 0 20px #0ff;
+            transition: 0.2s;
+        }
+        #restartBtn:hover { background: #fff; box-shadow: 0 0 40px #fff; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <div class="stats">
+            <h2>SCORE: <span id="score">0</span></h2>
+            <h2>BEST: <span id="best">0</span></h2>
+        </div>
+        <p style="margin-top: 5px; font-size: 12px; color: #555;">ARROWS / AD to MOVE</p>
+    </div>
+
+    <button id="restartBtn" onclick="resetGame()">RESTART SYSTEM 🔄</button>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+        const scoreEl = document.getElementById("score");
+        const bestEl = document.getElementById("best");
+        const restartBtn = document.getElementById("restartBtn");
+
+        canvas.width = 600;
+        canvas.height = 700;
+
+        let score = 0;
+        let highscore = localStorage.getItem("neonDodgeBest") || 0;
+        bestEl.innerText = highscore;
+
+        let gameActive = true;
+        let frame = 0;
+        let cannons = [];
+
+        // BALANCED SETTINGS ⚙️
+        const MAX_SPEED = 14;        
+        const MIN_SPAWN_RATE = 8;    
+        const PLAYER_SPEED = 9;
+
+        const player = { x: canvas.width / 2, y: canvas.height - 50 };
+        const keys = {};
+
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function spawn() {
+            let currentSpeed = Math.min(4 + (score / 5), MAX_SPEED);
+            cannons.push({
+                x: Math.random() * (canvas.width - 40) + 20,
+                y: -30,
+                radius: 12,
+                speed: currentSpeed
+            });
+        }
+
+        // Logic to reset without refreshing F5 🔄
+        function resetGame() {
+            score = 0;
+            frame = 0;
+            cannons = [];
+            player.x = canvas.width / 2;
+            gameActive = true;
+            scoreEl.innerText = "0";
+            restartBtn.style.display = "none";
+            requestAnimationFrame(loop);
+        }
+
+        function update() {
+            if (!gameActive) return;
+            frame++;
+
+            if ((keys['ArrowLeft'] || keys['KeyA']) && player.x > 25) player.x -= PLAYER_SPEED;
+            if ((keys['ArrowRight'] || keys['KeyD']) && player.x < canvas.width - 25) player.x += PLAYER_SPEED;
+
+            let currentSpawnRate = Math.max(MIN_SPAWN_RATE, 25 - Math.floor(score / 3));
+            if (frame % currentSpawnRate === 0) spawn();
+
+            for (let i = cannons.length - 1; i >= 0; i--) {
+                let c = cannons[i];
+                c.y += c.speed;
+
+                if (c.y + c.radius > player.y - 10 && 
+                    c.x + c.radius > player.x - 18 && 
+                    c.x - c.radius < player.x + 18) {
+                    gameOver();
+                }
+
+                if (c.y > canvas.height + 20) {
+                    cannons.splice(i, 1);
+                    score++;
+                    scoreEl.innerText = score;
+                }
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Ship 🚀
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#0ff";
+            ctx.fillStyle = "#0ff";
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y - 15);
+            ctx.lineTo(player.x - 20, player.y + 15);
+            ctx.lineTo(player.x + 20, player.y + 15);
+            ctx.fill();
+
+            // Cannonballs 🌑
+            ctx.shadowColor = "#f0f";
+            ctx.fillStyle = "#f0f";
+            cannons.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            if (!gameActive) {
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = "#f00";
+                ctx.fillStyle = "white";
+                ctx.font = "bold 50px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("SYSTEM CRASH", canvas.width/2, canvas.height/2);
+            }
+        }
+
+        function gameOver() {
+            gameActive = false;
+            restartBtn.style.display = "block"; // Show the button!
+            if (score > highscore) {
+                localStorage.setItem("neonDodgeBest", score);
+                highscore = score;
+                bestEl.innerText = highscore;
+            }
+        }
+
+        function loop() {
+            if (!gameActive) return;
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        loop();
+    </script>
+</body>
+</html>
